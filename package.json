@@ -1,0 +1,14 @@
+{
+  "name": "build2036-revenue-assurance-agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm ci --prefix cloudflare && npm run build --prefix cloudflare",
+    "deploy": "wrangler deploy",
+    "test": "npm test --prefix cloudflare",
+    "types": "wrangler types"
+  },
+  "devDependencies": {
+    "wrangler": "^4.166.0"
+  }
+}

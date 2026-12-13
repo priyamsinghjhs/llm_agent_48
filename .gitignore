@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.env
+data/
+!cloudflare/tools/data/
+!cloudflare/tools/data/**
+.venv/
+venv/
+*.db
+.chroma/
+node_modules/
+.wrangler/
+.dev.vars
+worker-configuration.d.ts
+
+# Local eval artifacts
+evals/benchmark_results.json
