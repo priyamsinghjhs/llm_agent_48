@@ -1,146 +1,189 @@
-# Agentic Revenue Assurance Copilot
+# AuditStack 48 — Neuro-Symbolic Financial Audit Agent & MCP Toolkit
 
-**BUILD 2036 — Applied AI & Agentic Intelligence**
+Built for **[AGENT STACK 48 — AI Agents & Tools Hackathon](https://lablab.build/ai-hackathons/agent-stack-48-ai-agents-hackathon)** (MIT Licensed, Open-Stack).
 
-A fully open-source, multi-agent system that performs first-pass revenue assurance investigations for Treasury and Finance teams. Agents autonomously detect anomalies, investigate root causes, synthesize evidence, recommend actions, and generate CFO-ready audit trails.
+**AuditStack 48** is a specialized multi-agent financial ledger auditor and **Model Context Protocol (MCP)** toolkit that lets AI agents compile natural-language payment contracts into guarded SQL rules, execute precision `DECIMAL` audits inside isolated sandboxes (**BoxLite**, **Sandcovery**, or isolated local subprocesses), and verify every numeric claim with zero-LLM mathematical grounding.
 
-**Zero cloud credits required for local use.** Runs entirely locally with DuckDB + Ollama + LangGraph, or deploy the Streamlit app on Render with Cloudflare Workers AI.
+---
 
-## Agents
+## Hackathon Track Alignment
 
-| Agent | Responsibility |
-|-------|----------------|
-| **Anomaly Detector** | Flags fee variance, settlement mismatches, unexpected volume, delayed settlements using statistical rules + DuckDB |
-| **Investigator** | Digs into root cause with SQL queries against DuckDB + RAG over contracts/fee schedules |
-| **Evidence Synthesizer** | Builds structured case with numbers, timeline, and supporting evidence |
-| **Recommendation Agent** | Proposes action (auto-adjust, dispute, escalate, mark known) + confidence score |
-| **Auditor / Explainer** | Generates CFO-ready summary with full audit trail |
+* **Track 01 — Specialized AI Agents:** A focused 5-stage Revenue Assurance pipeline (`Anomaly Detector -> Investigator -> Evidence Synthesizer -> Recommendation -> Grounded Auditor`) tailored to payment settlement reconciliation and fee-leakage recovery.
+* **Track 02 — Tools & Toolkits for AI Agents:** Standalone **MCP Server** (`stdio` & HTTP `POST /mcp`), **Wellknown** discovery manifests (`/.well-known/mcp.json`, `/.well-known/agent.json`, `wellknown.json`), and sandboxed SQL rule compiler usable by any external agent framework.
 
-## Quick Start
+## How It Implements the 4 Pillars
 
-```bash
-# 1. Clone and install
-git clone https://github.com/priyamsinghjhs/build2036-revenue-assurance-agent.git
-cd build2036-revenue-assurance-agent
-pip install -r requirements.txt
+1. **01 Reason:** Multi-stage investigation (`src/agents/pipeline.py`) powered by open-stack LLMs (`src/llm.py`) supporting **Google Gemini** (`GEMINI_API_KEY` / Google AI Studio), **OpenAI**, **Anthropic Claude**, **Ollama** (local), and an offline **Deterministic Symbolic** mode.
+2. **02 Connect:** Native **MCP** server (`src/mcp_server.py`) exposing 5 tools and 2 resources over both `stdio` and `POST /mcp` JSON-RPC 2.0, plus live **Wellknown** discovery manifests.
+3. **03 Act:** Isolated sandbox execution (`src/sandbox/runner.py`) with pluggable support for **BoxLite** (`boxlite` SDK / BoxLite Cloud), **Sandcovery** (`SANDCOVERY_API_KEY`), and isolated `python -I` local sandboxes, guarded by read-only SQL validation (`src/tools/ledger_tools.py`).
+4. **04 Prove:** Zero-LLM mathematical & identifier grounding verification (`src/verification/grounding.py`) that verifies every figure and transaction/settlement ID emitted by the agents against raw SQL and sandbox outputs.
 
-# 2. Start Ollama and pull a model
-ollama serve
-ollama pull llama3.1:8b   # or qwen2.5:7b / mistral
-
-# 3. Initialize synthetic data
-python src/data/init_db.py
-
-# 4. Run the demo
-streamlit run app.py
-```
-
-`LLM_PROVIDER` defaults to `ollama`. The app also creates `data/revenue_assurance.db` on startup if it is missing.
-
-## Deploy
-
-Host the Streamlit app on Render's free web service and call Cloudflare Workers AI for the LLM.
-
-1. In the Cloudflare dashboard, create a Workers AI API token and copy your account ID.
-2. Connect this repo as a Render Blueprint (`render.yaml`) or as a Python web service. The Blueprint uses:
-   - **Build:** `pip install -r requirements.txt && python src/data/init_db.py`
-   - **Start:** `streamlit run app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true --browser.gatherUsageStats false`
-   - **Health check:** `/_stcore/health`
-3. When prompted, set `CF_ACCOUNT_ID` and `CF_AI_API_TOKEN`. `LLM_PROVIDER` is already set to `cloudflare`, and `CLOUDFLARE_MODEL` defaults to `@cf/meta/llama-4-scout-17b-16e-instruct` (Workers AI text-gen, tool-calling).
-4. After the deploy succeeds, open the `*.onrender.com` URL.
-
-The free instance sleeps after 15 minutes of inactivity, so the first visit after a break can take about a minute. Render's ephemeral disk does not persist the DuckDB file; the app rebuilds the synthetic database on startup.
-
-
-## Cloudflare-native app (Workers Free)
-
-The public workers.dev URL now serves a graphical React + Worker + D1 app that covers the full payment-acquiring lifecycle (authorization, scheme settlement, bank/TRS, fees, POS terminals, APM, FX, pricing, payouts, chargebacks) with a 13-agent on-demand pipeline.
-
-- **Live:** https://build2036-revenue-assurance-agent.kalyanachakram.workers.dev
-- **Source:** `cloudflare/` (see `cloudflare/README.md`)
-- Dashboards are SQL-only. Agents run on demand and cache results in D1.
-- All demo data is synthetic.
-
-The Streamlit app on Render is unchanged and is not required for this URL.
-
-## Deploy on Cloudflare Containers
-
-The same Streamlit app can run as a [Cloudflare Container](https://developers.cloudflare.com/containers/) behind a Worker, at `https://build2036-revenue-assurance-agent.kalyanachakram.workers.dev`.
-
-The Worker uses the current Durable Object Container API (the `@cloudflare/containers` package is deprecated). HTTP and WebSocket traffic is forwarded to a single named container instance so Streamlit sessions stick. The container uses instance type `standard-1`, sleeps after 15 minutes of inactivity, and needs outbound Internet for Workers AI.
-
-```bash
-npm install
-# One-time: authenticate Wrangler, then set the Workers AI token as a Worker secret
-npx wrangler login
-npx wrangler secret put CF_AI_API_TOKEN
-npx wrangler deploy
-```
-
-Containers require the Workers Paid plan. `CF_ACCOUNT_ID`, `LLM_PROVIDER`, and `CLOUDFLARE_MODEL` are plain Worker vars in `wrangler.jsonc` and are passed into the container at start.
+---
 
 ## Architecture
 
+```text
+External AI Agent (Claude / Cursor / Antigravity / ADK / LangGraph)
+   │  MCP (stdio or POST /mcp) + /.well-known/mcp.json
+   ▼
+AuditStack 48 FastAPI + MCP Server (app.py / src/server.py / src/mcp_server.py)
+   ├── 5-Stage Agent Pipeline (src/agents/pipeline.py, src/graph.py)
+   │     └── Open-Stack LLM Adapter: Gemini | OpenAI | Anthropic | Ollama | Deterministic (src/llm.py)
+   ├── Neuro-Symbolic Rule Compiler & Guardrails (src/tools/symbolic_auditor.py, ledger_tools.py)
+   ├── Isolated Sandbox Runner: BoxLite | Sandcovery | Local Isolated (src/sandbox/runner.py)
+   ├── Cross-Platform SQLite Ledger & Contract Store (src/data/init_db.py)
+   └── Deterministic Grounding & Schema Verifier (src/verification/grounding.py)
 ```
-Streamlit UI → LangGraph Multi-Agent Flow
-                ├─ DuckDB (settlements, fees, transactions)
-                ├─ Ollama (local LLM) or Cloudflare Workers AI
-                └─ Keyword retrieval over fee-policy documents
+
+---
+
+## Quick Start
+
+### 1. Install Dependencies
+
+```bash
+python -m venv .venv
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# macOS / Linux:
+# source .venv/bin/activate
+
+pip install -r requirements.txt
 ```
 
+> **Zero cloud lock-in:** AuditStack 48 runs immediately with SQLite (Python stdlib) and deterministic neuro-symbolic fallback even when no external API keys are configured.
 
-## Cloudflare-native (Workers Free)
+### 2. Configure Environment (Optional)
 
-The app also runs entirely on the Cloudflare free plan as a React + Vite + Tailwind SPA served from a TypeScript Worker (D1 + Workers AI). This replaces the workers.dev proxy and does not use Containers or Pages.
+Copy `.env.example` to `.env` and add whichever providers you want to enable:
 
-See [`cloudflare/README.md`](cloudflare/README.md) for deploy steps (`cd cloudflare && npm install && npx wrangler d1 migrations apply revenue-assurance --remote && npm run deploy`).
+```bash
+cp .env.example .env
+```
 
-Live URL: https://build2036-revenue-assurance-agent.kalyanachakram.workers.dev
+Supported providers (`AUDITSTACK_LLM_PROVIDER=auto`):
+* **Google Gemini API** (`GEMINI_API_KEY` or `GOOGLE_API_KEY`)
+* **OpenAI / Compatible** (`OPENAI_API_KEY`)
+* **Anthropic Claude** (`ANTHROPIC_API_KEY`)
+* **Ollama Local** (`OLLAMA_BASE_URL`, `OLLAMA_MODEL`)
+* **Deterministic Fallback** (automatic when no LLM key/server is configured)
 
-The five-agent investigation is unchanged in prompts and outputs; the LangGraph flow is sequential TypeScript steps invoked one agent per API request so the Worker stays inside free-plan limits. The synthetic DuckDB dataset is seeded into D1 from the same literals as `src/data/init_db.py`.
+Supported sandboxes (`AUDITSTACK_SANDBOX=auto`):
+* **BoxLite** (`boxlite` Python SDK or `BOXLITE_API_KEY`)
+* **Sandcovery** (`SANDCOVERY_API_KEY`)
+* **Local Isolated Subprocess** (`python -I` in an ephemeral temp directory — always available)
 
-## Why This Fits BUILD 2036
+### 3. Run the UI (Multipage Streamlit or Installable PWA)
 
-- **Vertical AI Copilot** for Treasury/Finance revenue assurance
-- **Multi-agent reasoning** with tool use, structured output, and auditability
-- **Transforms decision-making**: first-pass investigation that currently takes hours of analyst time
-- **2036 narrative**: By 2036, treasury teams will have agentic investigators instead of manual queues
-- **Domain authenticity**: Inspired by real RADAR-style revenue assurance platforms
+**Option A — 5-Step Multipage Streamlit Workflow (Python 3.12 `.venv`):**
 
-## Tech Stack (All Open Source)
+```powershell
+# Windows (uses .venv automatically):
+.\run_streamlit.bat
+# Or directly:
+.venv\Scripts\python.exe -m streamlit run streamlit_app.py
+```
 
-- **Data**: DuckDB
-- **LLM**: Ollama (Llama 3.1) locally, or Cloudflare Workers AI (Llama 4 Scout) in production
-- **Orchestration**: LangGraph
-- **RAG**: Keyword retrieval over fee schedules (upgradeable to a vector store)
-- **UI**: Streamlit
-- **Anomaly**: pandas + DuckDB settlement checks, with LLM classification
+Pages walk sequentially through:
+1. **1. Ledger & Triage** — Inspect settlements, filter variances, pick a target case.
+2. **2. Agent Investigation** — Run the 5-stage AI audit + sandbox check.
+3. **3. Contract Rule Sandbox** — Compile contract clauses to SQL and audit CSVs/settlements.
+4. **4. Grounding & SQL Proof** — Verify numeric grounding and test read-only SQL guardrails.
+5. **5. MCP & Export** — Test MCP tools live and download JSON audit reports.
+
+**Option B — Installable PWA + REST API + HTTP MCP Server:**
+
+```powershell
+.\run_pwa.bat
+# Or: .venv\Scripts\python.exe app.py --host 127.0.0.1 --port 8080
+```
+
+Open `http://127.0.0.1:8080` to use or install the PWA (`manifest.webmanifest` + `sw.js`) and connect via `POST /mcp` or `/.well-known/mcp.json`.
+
+### 4. Connect as an MCP Server (`stdio` or HTTP)
+
+**Option A — `stdio` transport (Claude Desktop / Cursor / MCP Inspector):**
+
+```json
+{
+  "mcpServers": {
+    "auditstack-48": {
+      "command": "python",
+      "args": ["-m", "src.mcp_server"]
+    }
+  }
+}
+```
+
+**Option B — Streamable HTTP / JSON-RPC (`POST /mcp`):**
+
+```bash
+curl -X POST http://localhost:8080/mcp \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+**Exposed MCP Tools:**
+* `list_settlements` — List settlement batches filtered by status (`all`, `fee_variance`, `delayed`, `mismatch`, `settled`).
+* `query_ledger_sql` — Execute read-only validated SQL (`SELECT` / `WITH`) over `settlements`, `transactions`, `fee_documents`, and `compiled_rules`.
+* `compile_and_audit_rule` — Compile natural-language fee clauses into a guarded SQL `CASE` expression and audit transactions inside BoxLite / Sandcovery / local sandbox.
+* `investigate_settlement` — Run the full 5-stage agent investigation with sandbox verification and grounding check.
+* `verify_grounding` — Run zero-LLM number & domain-ID grounding verification on arbitrary agent outputs.
+
+**Discovery Endpoints (Wellknown & A2A):**
+* `GET /.well-known/mcp.json`
+* `GET /.well-known/agent.json`
+* `GET /api/health`
+
+---
+
+## Tests
+
+Run the full automated verification suite (`unittest`):
+
+```bash
+.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+---
 
 ## Project Structure
 
-```
-├── app.py                      # Streamlit demo
-├── Dockerfile                  # Container image for Cloudflare / local
-├── wrangler.jsonc              # Cloudflare Containers + Worker config
-├── worker/index.ts             # Routes HTTP/WebSocket to one container
-├── render.yaml                 # Render Blueprint (free web service)
-├── src/
-│   ├── agents/                 # All 5 agents
-│   ├── tools/                  # DuckDB + RAG tools
-│   ├── graph.py                # LangGraph orchestration
-│   └── data/init_db.py         # Synthetic data generator
+```text
+├── LICENSE                        # MIT License
+├── README.md
+├── .env.example
+├── .streamlit/config.toml         # Dark theme & headless server settings
+├── Dockerfile
+├── pyproject.toml
 ├── requirements.txt
-├── cloudflare/                 # Free-plan Worker + React SPA + D1
-└── README.md
+├── wellknown.json                 # Wellknown MCP & A2A manifest
+├── app.py                         # Main server (--streamlit / --mcp-stdio / PWA HTTP)
+├── streamlit_app.py               # Multipage Streamlit entrypoint (5-step workflow)
+├── run_streamlit.bat              # Windows 1-click Streamlit launcher (.venv)
+├── run_pwa.bat                    # Windows 1-click PWA + MCP server launcher (.venv)
+├── samples/
+│   ├── sample_contract.md         # Sample Schedule A processing fee clauses
+│   └── sample_settlement.csv      # Sample settlement ledger CSV
+├── src/
+│   ├── config.py                  # Environment settings
+│   ├── llm.py                     # Open-stack LLM client + deterministic fallback
+│   ├── graph.py                   # LangGraph-compatible pipeline wrapper
+│   ├── mcp_server.py              # MCP server (stdio + JSON-RPC 2.0)
+│   ├── server.py                  # FastAPI PWA Web UI, REST API, /mcp, /.well-known/*
+│   ├── static/                    # Installable PWA frontend (HTML, CSS, JS, manifest, SW, icons)
+│   ├── ui/                        # Multipage Streamlit pages (Steps 1 -> 5) & shared state
+│   ├── agents/pipeline.py         # 5-stage specialized audit agent pipeline
+│   ├── data/init_db.py            # Cross-platform SQLite ledger initialization
+│   ├── sandbox/runner.py          # BoxLite, Sandcovery & isolated local sandbox runner
+│   ├── tools/ledger_tools.py      # Read-only SQL guardrail & policy retrieval
+│   ├── tools/symbolic_auditor.py  # Contract-to-SQL compiler & sandbox DECIMAL audit
+│   └── verification/grounding.py  # Zero-LLM mathematical & ID grounding verifier
+└── tests/
+    ├── fixtures/goldens/          # Grounding & auditor schema golden fixtures
+    └── test_auditstack.py         # End-to-end test suite
 ```
 
-## Demo Flow
+## License
 
-1. Select or paste a settlement / fee anomaly
-2. Watch Anomaly Detector flag it
-3. Investigator pulls related data + contract context
-4. Evidence Synthesizer builds the case
-5. Recommendation Agent proposes action + confidence
-6. Auditor generates CFO-ready summary with full audit trail
-
-Built for the **11th TiE Global Summit 2026 — BUILD 2036** hackathon.
+MIT License — see [LICENSE](LICENSE).

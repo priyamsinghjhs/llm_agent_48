@@ -1,88 +1,62 @@
-"""Streamlit demo for Agentic Revenue Assurance Copilot."""
-import streamlit as st
+"""Main entrypoint for AuditStack 48 (FastAPI PWA+MCP, Streamlit multipage UI, or MCP stdio)."""
+from __future__ import annotations
 
-from src.data.init_db import connect_readonly, ensure_db
+import argparse
+import subprocess
+import sys
+from pathlib import Path
 
-st.set_page_config(page_title="Revenue Assurance Agent", layout="wide")
+import uvicorn
 
-# Repair/create tables before any query. Do not key off file existence alone:
-# duckdb.connect() creates an empty .db, which would skip init.
-ensure_db()
+from src.config import get_settings
+from src.data.init_db import ensure_db
+from src.mcp_server import run_stdio_server
 
-# Import the graph after init so tool modules cannot observe an empty database.
-from src.graph import graph  # noqa: E402
 
-st.title("Agentic Revenue Assurance Copilot")
-st.caption("BUILD 2036 — Applied AI & Agentic Intelligence | Open-source multi-agent system")
+def main(argv: list[str] | None = None) -> int:
+    cfg = get_settings()
+    parser = argparse.ArgumentParser(description="AuditStack 48 — Agent Stack 48 Hackathon Server")
+    parser.add_argument("--host", default=cfg.host, help="Bind host (default: 0.0.0.0)")
+    parser.add_argument("--port", type=int, default=cfg.port, help="Bind port (default: 8080)")
+    parser.add_argument(
+        "--streamlit",
+        action="store_true",
+        help="Launch the 5-step multipage Streamlit UI (streamlit_app.py)",
+    )
+    parser.add_argument(
+        "--mcp-stdio",
+        action="store_true",
+        help="Run as a standalone Model Context Protocol (MCP) stdio server",
+    )
+    args = parser.parse_args(argv)
 
-try:
-    con = connect_readonly()
-    try:
-        settlements = con.execute(
-            "SELECT settlement_id, expected_amount, settled_amount, status FROM settlements"
-        ).fetchdf()
-    finally:
-        con.close()
-except Exception as exc:
-    st.error(f"Could not load settlements: {exc}")
-    settlements = None
+    ensure_db()
+    if args.mcp_stdio:
+        run_stdio_server()
+        return 0
 
-col1, col2 = st.columns([1, 2])
+    if args.streamlit:
+        app_file = Path(__file__).resolve().parent / "streamlit_app.py"
+        cmd = [
+            sys.executable,
+            "-m",
+            "streamlit",
+            "run",
+            str(app_file),
+            "--server.address",
+            args.host,
+            "--server.port",
+            str(args.port),
+            "--server.headless",
+            "true",
+            "--browser.gatherUsageStats",
+            "false",
+        ]
+        return subprocess.call(cmd)
 
-with col1:
-    st.subheader("Select Case")
-    if settlements is not None and not settlements.empty:
-        selected = st.selectbox("Settlement", settlements["settlement_id"].tolist())
-        if st.button("Run Investigation", type="primary"):
-            with st.spinner("Agents investigating..."):
-                con = connect_readonly()
-                try:
-                    data = con.execute(
-                        "SELECT * FROM settlements WHERE settlement_id = ?",
-                        [selected],
-                    ).fetchdf().to_string()
-                finally:
-                    con.close()
+    uvicorn.run("src.server:app", host=args.host, port=args.port, reload=False)
+    return 0
 
-                result = graph.invoke({
-                    "settlement_id": selected,
-                    "settlement_data": data,
-                    "audit_trail": []
-                })
-                st.session_state["result"] = result
-    elif settlements is not None:
-        st.warning("No settlements found. The database may need to be re-initialized.")
 
-with col2:
-    if "result" in st.session_state:
-        r = st.session_state["result"]
-        st.subheader("Investigation Results")
-
-        tabs = st.tabs(["CFO Summary", "Recommendation", "Evidence", "Investigation", "Audit Trail"])
-
-        with tabs[0]:
-            st.markdown(r.get("cfo_summary", "No summary"))
-        with tabs[1]:
-            st.code(r.get("recommendation", ""))
-        with tabs[2]:
-            st.markdown(r.get("evidence", ""))
-        with tabs[3]:
-            st.markdown(r.get("investigation", ""))
-        with tabs[4]:
-            for step in r.get("audit_trail", []):
-                st.text(step)
-
-st.sidebar.markdown("""
-### Agents
-1. Anomaly Detector
-2. Investigator
-3. Evidence Synthesizer
-4. Recommendation Agent
-5. Auditor / Explainer
-
-### Stack
-- DuckDB
-- Ollama (local) or Cloudflare Workers AI
-- LangGraph
-- Streamlit
-""")
+if __name__ == "__main__":
+    raise SystemExit(main())

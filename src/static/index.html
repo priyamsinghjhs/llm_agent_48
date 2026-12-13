@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f7cff" />
+  <meta name="description" content="AuditStack 48: Neuro-Symbolic Financial Audit Agent & MCP Toolkit with sandboxed SQL execution and deterministic numeric grounding." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AuditStack 48" />
+  <title>AuditStack 48 — AI Financial Audit Agent & MCP Toolkit</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png" />
+  <link rel="apple-touch-icon" href="/static/icon-192.png" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="/static/icon.svg" alt="AuditStack 48 logo" class="brand-icon" />
+        <div>
+          <div class="brand-title">
+            AuditStack 48
+            <span class="brand-tag">PWA · MCP · Sandbox</span>
+          </div>
+          <div class="brand-sub">Reason · Connect · Act · Prove — Financial Audit Agent &amp; Toolkit</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="status-pill"><span id="netDot" class="dot"></span><span id="netLabel">Online</span></span>
+        <span class="status-pill">LLM: <strong id="llmStatus">Loading...</strong></span>
+        <span class="status-pill">Sandbox: <strong id="sandboxStatus">Loading...</strong></span>
+        <button id="installBtn" class="btn btn-sm hidden" type="button">Install App</button>
+      </div>
+    </header>
+
+    <nav class="nav-bar" aria-label="Primary workspace views">
+      <button class="nav-btn active" data-view="investigate" type="button">1. Ledger &amp; Agent Audit</button>
+      <button class="nav-btn" data-view="rules" type="button">2. Contract Rule Sandbox</button>
+      <button class="nav-btn" data-view="tools" type="button">3. SQL &amp; Grounding Checker</button>
+      <button class="nav-btn" data-view="mcp" type="button">4. MCP &amp; Discovery</button>
+    </nav>
+
+    <main class="main-content">
+      <!-- VIEW 1: LEDGER & AGENT AUDIT -->
+      <section id="view-investigate" class="view-panel active">
+        <div class="kpi-grid">
+          <div class="card">
+            <div class="kpi-label">Total Settlements</div>
+            <div class="kpi-value" id="kpiTotal">—</div>
+            <div class="kpi-sub">Synthetic ledger batches</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Flagged Exceptions</div>
+            <div class="kpi-value" id="kpiFlagged">—</div>
+            <div class="kpi-sub">Fee variance, delayed, mismatch</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Expected Net</div>
+            <div class="kpi-value" id="kpiExpected">—</div>
+            <div class="kpi-sub">Contracted settlement total</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Recoverable Variance</div>
+            <div class="kpi-value" id="kpiVariance">—</div>
+            <div class="kpi-sub">Expected minus settled</div>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Settlement Ledger</h2>
+                <div class="muted">Click any settlement row to run the 5-stage audit pipeline.</div>
+              </div>
+              <button id="refreshLedgerBtn" class="btn btn-secondary btn-sm" type="button">Refresh</button>
+            </div>
+
+            <div class="chip-row" id="statusFilters">
+              <button class="chip active" data-status="all" type="button">All</button>
+              <button class="chip" data-status="flagged" type="button">Needs Action</button>
+              <button class="chip" data-status="fee_variance" type="button">Fee Variance</button>
+              <button class="chip" data-status="mismatch" type="button">Mismatch</button>
+              <button class="chip" data-status="delayed" type="button">Delayed</button>
+              <button class="chip" data-status="settled" type="button">Settled</button>
+            </div>
+
+            <div style="margin-bottom:10px;">
+              <input id="ledgerSearch" type="search" placeholder="Search by Settlement ID, Merchant, or Rail (e.g. SET0020, UPI)..." />
+            </div>
+
+            <div class="table-wrap" style="max-height:430px; overflow:auto;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Merchant</th>
+                    <th>Rail</th>
+                    <th>Variance</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="ledgerTbody">
+                  <tr><td colspan="6" class="muted">Loading ledger...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" id="invTitle">Agent Investigation Workspace</h2>
+                <div class="muted" id="invSubtitle">Select a settlement on the left to inspect root cause, sandbox proof, and grounding checks.</div>
+              </div>
+              <button id="rerunInvBtn" class="btn btn-sm hidden" type="button">Re-run Audit</button>
+            </div>
+
+            <div id="invEmpty" class="empty-state">
+              <div style="font-size:15px; font-weight:600; color:var(--text); margin-bottom:6px;">Ready to Audit</div>
+              <div>Click any flagged settlement (such as <strong>SET0020</strong> or <strong>SET0004</strong>) to trace all 5 agents, run sandbox SQL checks, and verify 100% numeric grounding.</div>
+              <div class="row-actions" style="justify-content:center; margin-top:14px;">
+                <button class="btn" type="button" onclick="window.investigateById('SET0020')">Try Demo Case: SET0020</button>
+                <button class="btn btn-secondary" type="button" onclick="window.investigateById('SET0004')">Try Fee Variance: SET0004</button>
+              </div>
+            </div>
+
+            <div id="invResult" class="hidden">
+              <div id="invBanner" class="verdict-banner"></div>
+
+              <div class="subtabs" id="invSubtabs">
+                <button class="chip active" data-subtab="summary" type="button">Verdict &amp; Checks</button>
+                <button class="chip" data-subtab="tools" type="button">Tool Trace</button>
+                <button class="chip" data-subtab="pipeline" type="button">5-Agent Trace</button>
+                <button class="chip" data-subtab="sandbox" type="button">Sandbox Audit</button>
+                <button class="chip" data-subtab="dispute" type="button">Dispute Draft</button>
+                <button class="chip" data-subtab="grounding" type="button">Grounding Proof</button>
+                <button class="chip" data-subtab="raw" type="button">Raw JSON</button>
+              </div>
+
+              <div id="invSubtabContent"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: CONTRACT RULE SANDBOX -->
+      <section id="view-rules" class="view-panel">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">1. Contract Policy &amp; Ledger Input</h2>
+                <div class="muted">Compile fee clauses into a guarded SQL CASE rule and execute in an isolated sandbox.</div>
+              </div>
+            </div>
+
+            <div class="chip-row">
+              <button class="chip" type="button" onclick="window.loadContractPreset('scheduleA')">Preset: Schedule A (UPI + Commercial Card)</button>
+              <button class="chip" type="button" onclick="window.loadContractPreset('tier22')">Preset: Volume Tier 2.2% MDR</button>
+            </div>
+
+            <label class="muted" for="contractText" style="display:block; margin-bottom:6px;">Contract Text</label>
+            <textarea id="contractText" class="code-input"></textarea>
+
+            <div class="row-actions" style="margin-top:12px;">
+              <div style="flex:1; min-width:180px;">
+                <label class="muted" for="ruleTargetSelect" style="display:block; margin-bottom:4px;">Audit Target</label>
+                <select id="ruleTargetSelect">
+                  <option value="sample_csv">Sample CSV (samples/sample_settlement.csv)</option>
+                  <option value="custom_csv">Custom / Uploaded CSV below</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted" for="csvFileInput" style="display:block; margin-bottom:4px;">Upload CSV (optional)</label>
+                <input id="csvFileInput" type="file" accept=".csv,text/csv" style="font-size:12px;" />
+              </div>
+            </div>
+
+            <div id="customCsvWrap" class="hidden" style="margin-top:10px;">
+              <label class="muted" for="customCsvInput" style="display:block; margin-bottom:4px;">CSV Rows (<code>txn_id,payment_rail,card_segment,txn_amount,actual_fee</code>)</label>
+              <textarea id="customCsvInput" class="code-input"></textarea>
+            </div>
+
+            <div class="row-actions">
+              <button id="runRuleBtn" class="btn" type="button">Compile Rule &amp; Run Sandbox Audit</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">2. Compiled SQL &amp; Sandbox Findings</h2>
+                <div class="muted">Executed with decimal precision inside BoxLite, Sandcovery, or isolated Python subprocess.</div>
+              </div>
+              <button id="copySqlBtn" class="btn btn-secondary btn-sm hidden" type="button">Copy SQL</button>
+            </div>
+            <div id="ruleResultBox" class="empty-state">
+              Run a contract audit on the left to inspect the compiled SQL expression and transaction leakage table.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: SQL & GROUNDING TOOLS -->
+      <section id="view-tools" class="view-panel">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Safe Read-Only SQL Explorer</h2>
+                <div class="muted">Guardrails enforce single SELECT/WITH queries and block mutations.</div>
+              </div>
+            </div>
+
+            <div class="chip-row">
+              <button class="chip" type="button" onclick="window.setSqlPreset('flagged')">Flagged Settlements</button>
+              <button class="chip" type="button" onclick="window.setSqlPreset('upi')">UPI Transactions</button>
+              <button class="chip" type="button" onclick="window.setSqlPreset('policies')">Contract Policies</button>
+              <button class="chip" type="button" onclick="window.setSqlPreset('blocked')">Test Guardrail (DROP)</button>
+            </div>
+
+            <textarea id="sqlInput" class="code-input">SELECT settlement_id, merchant_id, payment_rail, expected_amount, settled_amount, status FROM settlements WHERE status != 'settled' ORDER BY settlement_id;</textarea>
+            <div class="row-actions">
+              <button id="runSqlBtn" class="btn" type="button">Run Read-Only Query</button>
+            </div>
+            <div id="sqlResultBox" style="margin-top:12px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Zero-LLM Grounding Verifier</h2>
+                <div class="muted">Checks every number and domain ID in an AI claim against authoritative context.</div>
+              </div>
+            </div>
+
+            <div class="chip-row">
+              <button class="chip" type="button" onclick="window.loadGroundingPreset('valid')">Demo: 100% Grounded</button>
+              <button class="chip" type="button" onclick="window.loadGroundingPreset('hallucinated')">Demo: Catch Hallucination</button>
+            </div>
+
+            <label class="muted" for="groundClaim" style="display:block; margin-bottom:4px;">AI Claim Text</label>
+            <textarea id="groundClaim" class="code-input" style="min-height:76px;"></textarea>
+            <label class="muted" for="groundContext" style="display:block; margin:8px 0 4px;">Authoritative Source Context</label>
+            <textarea id="groundContext" class="code-input" style="min-height:76px;"></textarea>
+
+            <div class="row-actions">
+              <button id="runGroundingBtn" class="btn" type="button">Verify Numbers &amp; IDs</button>
+            </div>
+            <div id="groundingResultBox" style="margin-top:12px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: MCP & DISCOVERY -->
+      <section id="view-mcp" class="view-panel">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">MCP Server &amp; Wellknown Discovery</h2>
+                <div class="muted">Connect Claude Desktop, Cursor, Antigravity, or Wellknown agents directly.</div>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" onclick="window.copyMcpConfig()">Copy stdio Config</button>
+            </div>
+
+            <div class="step-list">
+              <div class="step-item">
+                <div class="step-head"><span>Discovery Endpoints</span><span class="badge badge-ok">Live</span></div>
+                <div class="step-body">
+                  • <a href="/.well-known/mcp.json" target="_blank" style="color:#9bb6ff;">/.well-known/mcp.json</a><br />
+                  • <a href="/.well-known/agent.json" target="_blank" style="color:#9bb6ff;">/.well-known/agent.json</a><br />
+                  • <code>POST /mcp</code> (JSON-RPC 2.0)
+                </div>
+              </div>
+              <div class="step-item">
+                <div class="step-head"><span>Claude Desktop / Cursor stdio Snippet</span></div>
+                <pre id="mcpSnippet" class="code-block" style="margin-top:6px;">{
+  "mcpServers": {
+    "auditstack-48": {
+      "command": "python",
+      "args": ["-m", "src.mcp_server"]
+    }
+  }
+}</pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Interactive MCP Tool Tester</h2>
+                <div class="muted">Invoke live JSON-RPC 2.0 calls against <code>POST /mcp</code>.</div>
+              </div>
+            </div>
+
+            <label class="muted" for="mcpMethodSelect" style="display:block; margin-bottom:4px;">Quick MCP Call</label>
+            <select id="mcpMethodSelect">
+              <option value="tools/list">tools/list — List all 5 MCP tools</option>
+              <option value="resources/list">resources/list — List schema &amp; policy resources</option>
+              <option value="resources/read:schema">resources/read — ledger://schema</option>
+              <option value="tools/call:list">tools/call — list_settlements(fee_variance)</option>
+              <option value="tools/call:investigate">tools/call — investigate_settlement(SET0020)</option>
+            </select>
+
+            <div class="row-actions">
+              <button id="runMcpBtn" class="btn" type="button">Send MCP JSON-RPC Request</button>
+            </div>
+            <pre id="mcpResponseBox" class="code-block" style="margin-top:12px;">Click "Send MCP JSON-RPC Request" to test the live MCP endpoint.</pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

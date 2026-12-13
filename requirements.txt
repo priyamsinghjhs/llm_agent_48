@@ -1,11 +1,15 @@
-streamlit>=1.67.0
-langgraph==1.2.24
-langchain==1.5.2
-langchain-core==1.8.4
-langchain-community==0.4.2
-langchain-ollama==1.1.0
-langchain-cloudflare==0.4.3
-duckdb>=1.1.0
-pandas>=2.2.0
-ollama>=0.3.0
+# Core web UIs (Streamlit multipage + FastAPI PWA/MCP), LLM client, and MCP server
+streamlit>=1.40.0
+fastapi>=0.115.0
+uvicorn>=0.32.0
 pydantic>=2.9.0
+python-dotenv>=1.0.1
+httpx>=0.27.0
+openai>=1.55.0
+mcp>=1.7.0
+pandas>=2.2.0
+sqlglot>=25.0.0
+
+# Optional enhanced analytics & microVM sandbox SDK
+# duckdb>=1.1.0
+# boxlite>=0.1.0

@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "name": "AuditStack 48 — Neuro-Symbolic Financial Audit Agent & MCP Toolkit",
+  "slug": "auditstack-48",
+  "description": "Specialized AI agent and Model Context Protocol (MCP) server for neuro-symbolic financial ledger auditing, sandboxed SQL rule verification, and zero-hallucination numeric grounding.",
+  "hackathon": "AGENT STACK 48 - AI Agents & Tools Hackathon",
+  "license": "MIT",
+  "protocols": {
+    "mcp": {
+      "version": "2024-11-05",
+      "transports": ["streamable-http", "stdio"],
+      "http_endpoint": "/mcp",
+      "stdio_command": "python -m src.mcp_server"
+    },
+    "a2a": {
+      "agent_card": "/.well-known/agent.json"
+    }
+  },
+  "capabilities": {
+    "tools": [
+      "list_settlements",
+      "query_ledger_sql",
+      "compile_and_audit_rule",
+      "investigate_settlement",
+      "verify_grounding"
+    ],
+    "resources": [
+      "ledger://schema",
+      "ledger://policies"
+    ],
+    "sandboxes": ["boxlite", "sandcovery", "local-isolated"]
+  }
+}

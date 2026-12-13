@@ -1,53 +1,55 @@
-"""LangGraph orchestration for the multi-agent Revenue Assurance flow."""
-from typing import TypedDict, Annotated
-from langgraph.graph import StateGraph, END
-from src.agents.agents import (
-    anomaly_detector, investigator, evidence_synthesizer,
-    recommendation_agent, auditor_explainer
-)
-from src.tools.duckdb_tool import query_duckdb, get_settlement
-from src.tools.rag_tool import retrieve_fee_policy
+"""Workflow entrypoint exposing a LangGraph-compatible interface over the AuditStack 48 pipeline."""
+from __future__ import annotations
 
-class AgentState(TypedDict):
+from typing import Any, TypedDict
+
+from src.agents.pipeline import run_investigation
+
+try:
+    from langgraph.graph import END, StateGraph
+except ImportError:  # pragma: no cover
+    END = None
+    StateGraph = None
+
+
+class AgentState(TypedDict, total=False):
     settlement_id: str
-    settlement_data: str
-    anomaly_result: str
-    related_data: str
-    policy_context: str
-    investigation: str
-    evidence: str
-    recommendation: str
-    cfo_summary: str
-    audit_trail: list
+    preferred_provider: str | None
+    preferred_sandbox: str | None
+    result: dict[str, Any]
 
-def enrich_with_tools(state: AgentState) -> AgentState:
-    """Pre-fetch related data and policy before Investigator."""
-    sid = state.get("settlement_id", "")
-    if sid:
-        state["related_data"] = query_duckdb.invoke(
-            f"SELECT * FROM transactions WHERE settlement_id = '{sid}' LIMIT 10"
+
+class _CompiledPipeline:
+    """Minimal LangGraph-compatible wrapper when `langgraph` is not installed."""
+
+    def invoke(self, state: AgentState) -> AgentState:
+        sid = state["settlement_id"]
+        res = run_investigation(
+            sid,
+            preferred_provider=state.get("preferred_provider"),
+            preferred_sandbox=state.get("preferred_sandbox"),
         )
-        state["policy_context"] = retrieve_fee_policy.invoke("fee variance settlement rules")
-    return state
+        return {**state, "result": res}
+
 
 def build_graph():
+    """Return a compiled LangGraph StateGraph when installed, or a lightweight compatible runner."""
+    if StateGraph is None:
+        return _CompiledPipeline()
+
+    def _run_node(state: AgentState) -> AgentState:
+        res = run_investigation(
+            state["settlement_id"],
+            preferred_provider=state.get("preferred_provider"),
+            preferred_sandbox=state.get("preferred_sandbox"),
+        )
+        return {**state, "result": res}
+
     workflow = StateGraph(AgentState)
-
-    workflow.add_node("anomaly_detector", anomaly_detector)
-    workflow.add_node("enrich", enrich_with_tools)
-    workflow.add_node("investigator", investigator)
-    workflow.add_node("evidence_synthesizer", evidence_synthesizer)
-    workflow.add_node("recommendation_agent", recommendation_agent)
-    workflow.add_node("auditor_explainer", auditor_explainer)
-
-    workflow.set_entry_point("anomaly_detector")
-    workflow.add_edge("anomaly_detector", "enrich")
-    workflow.add_edge("enrich", "investigator")
-    workflow.add_edge("investigator", "evidence_synthesizer")
-    workflow.add_edge("evidence_synthesizer", "recommendation_agent")
-    workflow.add_edge("recommendation_agent", "auditor_explainer")
-    workflow.add_edge("auditor_explainer", END)
-
+    workflow.add_node("auditstack_pipeline", _run_node)
+    workflow.set_entry_point("auditstack_pipeline")
+    workflow.add_edge("auditstack_pipeline", END)
     return workflow.compile()
+
 
 graph = build_graph()
